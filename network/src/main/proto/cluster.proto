@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package com.kv.network.proto;
+
+option java_package = "com.kv.network.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ClusterProtos";
+
+// Cluster management service
+service ClusterService {
+    // Join the cluster
+    rpc JoinCluster(JoinRequest) returns (JoinResponse);
+    
+    // Leave the cluster gracefully
+    rpc LeaveCluster(LeaveRequest) returns (LeaveResponse);
+    
+    // Get current cluster state
+    rpc GetClusterState(GetClusterStateRequest) returns (ClusterStateResponse);
+    
+    // Get shard information
+    rpc GetShardInfo(GetShardInfoRequest) returns (ShardInfoResponse);
+}
+
+message JoinRequest {
+    string node_id = 1;
+    string host = 2;
+    int32 raft_port = 3;
+    int32 client_port = 4;
+    string shard_id = 5;
+}
+
+message JoinResponse {
+    bool success = 1;
+    string error = 2;
+    ClusterConfiguration config = 3;
+}
+
+message LeaveRequest {
+    string node_id = 1;
+    bool graceful = 2;
+}
+
+message LeaveResponse {
+    bool success = 1;
+    string error = 2;
+}
+
+message GetClusterStateRequest {
+}
+
+message ClusterStateResponse {
+    string cluster_name = 1;
+    repeated ShardInfo shards = 2;
+}
+
+message GetShardInfoRequest {
+    string shard_id = 1;
+}
+
+message ShardInfoResponse {
+    ShardInfo shard = 1;
+    string error = 2;
+}
+
+message ShardInfo {
+    string shard_id = 1;
+    repeated NodeInfo nodes = 2;
+    string leader_id = 3;
+    int64 term = 4;
+    int64 commit_index = 5;
+}
+
+message NodeInfo {
+    string node_id = 1;
+    string host = 2;
+    int32 raft_port = 3;
+    int32 client_port = 4;
+    NodeStatus status = 5;
+}
+
+enum NodeStatus {
+    UNKNOWN = 0;
+    ONLINE = 1;
+    OFFLINE = 2;
+    JOINING = 3;
+    LEAVING = 4;
+}
+
+message ClusterConfiguration {
+    string cluster_name = 1;
+    repeated ShardConfiguration shards = 2;
+}
+
+message ShardConfiguration {
+    string shard_id = 1;
+    repeated NodeInfo nodes = 2;
+}
+

@@ -1,0 +1,30 @@
+cluster:
+  name: demo-cluster
+  shards:
+    - id: shard-0
+      nodes:
+        - id: node-0
+          host: localhost
+          raftPort: 5000
+          clientPort: 6000
+        - id: node-1
+          host: localhost
+          raftPort: 5001
+          clientPort: 6001
+        - id: node-2
+          host: localhost
+          raftPort: 5002
+          clientPort: 6002
+
+raft:
+  electionTimeoutMin: 150
+  electionTimeoutMax: 300
+  heartbeatInterval: 50
+  snapshotThreshold: 10000
+  maxLogEntriesPerAppend: 100
+
+storage:
+  dataDir: ./data
+  walEnabled: true
+  compactionInterval: 60000
+

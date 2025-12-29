@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAFT Distributed KV Store - Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --bg-card: #15151f;
+            --border-color: #2a2a3a;
+            --text-primary: #e4e4e7;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent-cyan: #22d3ee;
+            --accent-purple: #a855f7;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --accent-orange: #f97316;
+            --glow-cyan: rgba(34, 211, 238, 0.3);
+            --glow-purple: rgba(168, 85, 247, 0.3);
+            --glow-green: rgba(16, 185, 129, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(ellipse at 20% 20%, rgba(34, 211, 238, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(168, 85, 247, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(16, 185, 129, 0.05) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 30px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            margin-bottom: 24px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 0 30px var(--glow-cyan);
+        }
+
+        .logo h1 {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .logo span {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-red);
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.connected {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--glow-green);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 24px;
+        }
+
+        @media (max-width: 1200px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Card Styles */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .card-title-icon {
+            font-size: 18px;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        /* Cluster Visualization */
+        .cluster-viz {
+            min-height: 400px;
+            position: relative;
+        }
+
+        .shard-container {
+            margin-bottom: 30px;
+        }
+
+        .shard-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 10px 16px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+        }
+
+        .shard-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: var(--accent-cyan);
+        }
+
+        .shard-term {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-left: auto;
+        }
+
+        .nodes-grid {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .node {
+            width: 160px;
+            padding: 20px;
+            background: var(--bg-tertiary);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .node.leader {
+            border-color: var(--accent-green);
+            box-shadow: 0 0 30px var(--glow-green);
+        }
+
+        .node.follower {
+            border-color: var(--accent-cyan);
+        }
+
+        .node.candidate {
+            border-color: var(--accent-yellow);
+            animation: candidatePulse 1s infinite;
+        }
+
+        .node.stopped {
+            border-color: var(--accent-red);
+            opacity: 0.5;
+        }
+
+        @keyframes candidatePulse {
+            0%, 100% { box-shadow: 0 0 10px rgba(234, 179, 8, 0.3); }
+            50% { box-shadow: 0 0 25px rgba(234, 179, 8, 0.5); }
+        }
+
+        .node-icon {
+            width: 50px;
+            height: 50px;
+            margin: 0 auto 12px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .node.leader .node-icon {
+            background: linear-gradient(135deg, var(--accent-green), #059669);
+        }
+
+        .node-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .node-state {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 4px 10px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .node.leader .node-state {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
+
+        .node.follower .node-state {
+            background: rgba(34, 211, 238, 0.2);
+            color: var(--accent-cyan);
+        }
+
+        .node.candidate .node-state {
+            background: rgba(234, 179, 8, 0.2);
+            color: var(--accent-yellow);
+        }
+
+        .node.stopped .node-state {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+        }
+
+        .node-term {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        .heartbeat-indicator {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+        }
+
+        .heartbeat-indicator.active {
+            animation: heartbeat 1s infinite;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+        }
+
+        .node-actions {
+            margin-top: 12px;
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .node-btn {
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .node-btn.kill {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+        }
+
+        .node-btn.kill:hover {
+            background: var(--accent-red);
+            color: white;
+        }
+
+        .node-btn.restart {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
+
+        .node-btn.restart:hover {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        /* Operations Panel */
+        .ops-section {
+            margin-bottom: 24px;
+        }
+
+        .ops-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .input-group {
+            margin-bottom: 12px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .input-group input,
+        .input-group textarea {
+            width: 100%;
+            padding: 12px 14px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px var(--glow-cyan);
+        }
+
+        .input-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px var(--glow-cyan);
+        }
+
+        .btn-success {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--accent-red);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        /* Result display */
+        .result-box {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            min-height: 50px;
+            border-left: 3px solid var(--accent-cyan);
+        }
+
+        .result-box.success {
+            border-left-color: var(--accent-green);
+        }
+
+        .result-box.error {
+            border-left-color: var(--accent-red);
+        }
+
+        /* Event Log */
+        .event-log {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+
+        .event-log::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .event-log::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+        }
+
+        .event-log::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 13px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .log-time {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .log-icon {
+            font-size: 14px;
+        }
+
+        .log-message {
+            flex: 1;
+            color: var(--text-secondary);
+        }
+
+        .log-entry.election .log-icon { color: var(--accent-yellow); }
+        .log-entry.leader .log-icon { color: var(--accent-green); }
+        .log-entry.replicate .log-icon { color: var(--accent-cyan); }
+        .log-entry.commit .log-icon { color: var(--accent-purple); }
+        .log-entry.error .log-icon { color: var(--accent-red); }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 4px;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+    
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">
+                <div class="logo-icon">🗄️</div>
+                <div>
+                    <h1>RAFT KV Store</h1>
+                    <span>Distributed Consensus Dashboard</span>
+                </div>
+            </div>
+            <div class="connection-status">
+                <div class="status-dot" id="connectionDot"></div>
+                <span id="connectionText">Connecting...</span>
+            </div>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-value" id="statNodes">0</div>
+                <div class="stat-label">Total Nodes</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statShards">0</div>
+                <div class="stat-label">Shards</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statTerm">0</div>
+                <div class="stat-label">Current Term</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="statOps">0</div>
+                <div class="stat-label">Operations</div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Cluster Visualization -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span class="card-title-icon">🌐</span>
+                        Cluster Topology
+                    </div>
+                </div>
+                <div class="card-body cluster-viz" id="clusterViz">
+                    <div class="shard-container" id="shardContainer">
+                        <!-- Nodes will be rendered here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <!-- Operations Panel -->
+                <div class="card" style="margin-bottom: 24px;">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span class="card-title-icon">⚡</span>
+                            Operations
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="ops-section">
+                            <div class="ops-title">📝 Key-Value Operations</div>
+                            <div class="input-group">
+                                <label>Key</label>
+                                <input type="text" id="keyInput" placeholder="e.g., user:123">
+                            </div>
+                            <div class="input-group">
+                                <label>Value</label>
+                                <textarea id="valueInput" placeholder='e.g., {"name": "Alice"}'></textarea>
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-primary" onclick="doPut()">PUT</button>
+                                <button class="btn btn-secondary" onclick="doGet()">GET</button>
+                                <button class="btn btn-danger" onclick="doDelete()">DEL</button>
+                            </div>
+                            <div class="result-box" id="resultBox">
+                                Ready for operations...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Log -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span class="card-title-icon">📜</span>
+                            Event Log
+                        </div>
+                        <button class="btn btn-secondary" onclick="clearLog()" style="padding: 6px 12px; font-size: 12px;">Clear</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="event-log" id="eventLog">
+                            <!-- Log entries will be added here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            RAFT Distributed Key-Value Store | Built with Java, gRPC, and ☕
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let opsCount = 0;
+        let clusterData = { shards: [] };
+
+        // Initialize WebSocket connection
+        function connectWebSocket() {
+            const wsUrl = `ws://${window.location.host}/ws`;
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                document.getElementById('connectionDot').classList.add('connected');
+                document.getElementById('connectionText').textContent = 'Connected';
+                addLogEntry('Connected to cluster', 'leader');
+            };
+
+            ws.onclose = () => {
+                document.getElementById('connectionDot').classList.remove('connected');
+                document.getElementById('connectionText').textContent = 'Disconnected';
+                addLogEntry('Disconnected from cluster', 'error');
+                // Reconnect after 3 seconds
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onmessage = (event) => {
+                const message = JSON.parse(event.data);
+                handleMessage(message);
+            };
+        }
+
+        function handleMessage(message) {
+            switch (message.type) {
+                case 'status':
+                    updateClusterStatus(message.data);
+                    break;
+                case 'stateChange':
+                    addLogEntry(`${message.data.nodeId}: ${message.data.oldState} → ${message.data.newState}`, 'election');
+                    refreshStatus();
+                    break;
+                case 'leaderElected':
+                    addLogEntry(`✓ ${message.data.nodeId} elected leader (term ${message.data.term})`, 'leader');
+                    refreshStatus();
+                    break;
+                case 'entryCommitted':
+                    addLogEntry(`Entry ${message.data.index} committed`, 'commit');
+                    break;
+                case 'entryReplicated':
+                    addLogEntry(`Replicated to ${message.data.nodeId}`, 'replicate');
+                    break;
+                case 'nodeKilled':
+                    addLogEntry(`Node ${message.data.nodeId} killed`, 'error');
+                    refreshStatus();
+                    break;
+                case 'nodeRestarted':
+                    addLogEntry(`Node ${message.data.nodeId} restarted`, 'leader');
+                    refreshStatus();
+                    break;
+            }
+        }
+
+        function updateClusterStatus(data) {
+            clusterData = data;
+            renderCluster();
+            updateStats();
+        }
+
+        function renderCluster() {
+            const container = document.getElementById('shardContainer');
+            container.innerHTML = '';
+
+            if (!clusterData.shards || clusterData.shards.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 40px;">No cluster data available</div>';
+                return;
+            }
+
+            clusterData.shards.forEach(shard => {
+                const shardDiv = document.createElement('div');
+                shardDiv.className = 'shard-container';
+                
+                const maxTerm = Math.max(...shard.nodes.map(n => n.term || 0));
+                
+                shardDiv.innerHTML = `
+                    <div class="shard-header">
+                        <span class="shard-name">🗂️ ${shard.shardId}</span>
+                        <span class="shard-term">Term: ${maxTerm}</span>
+                    </div>
+                    <div class="nodes-grid">
+                        ${shard.nodes.map(node => renderNode(node)).join('')}
+                    </div>
+                `;
+                
+                container.appendChild(shardDiv);
+            });
+        }
+
+        function renderNode(node) {
+            const stateClass = node.state ? node.state.toLowerCase() : 'stopped';
+            const isLeader = stateClass === 'leader';
+            const isStopped = stateClass === 'stopped';
+            
+            return `
+                <div class="node ${stateClass}">
+                    ${isLeader ? '<div class="heartbeat-indicator active"></div>' : ''}
+                    <div class="node-icon">${isLeader ? '👑' : isStopped ? '💀' : '🖥️'}</div>
+                    <div class="node-name">${node.nodeId}</div>
+                    <div class="node-state">${node.state || 'STOPPED'}</div>
+                    <div class="node-term">Term: ${node.term || 0}</div>
+                    <div class="node-actions">
+                        ${!isStopped ? 
+                            `<button class="node-btn kill" onclick="killNode('${node.nodeId}')">Kill</button>` :
+                            `<button class="node-btn restart" onclick="restartNode('${node.nodeId}')">Restart</button>`
+                        }
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateStats() {
+            let totalNodes = 0;
+            let maxTerm = 0;
+            
+            if (clusterData.shards) {
+                clusterData.shards.forEach(shard => {
+                    totalNodes += shard.nodes.length;
+                    shard.nodes.forEach(node => {
+                        maxTerm = Math.max(maxTerm, node.term || 0);
+                    });
+                });
+            }
+
+            document.getElementById('statNodes').textContent = totalNodes;
+            document.getElementById('statShards').textContent = clusterData.shards ? clusterData.shards.length : 0;
+            document.getElementById('statTerm').textContent = maxTerm;
+            document.getElementById('statOps').textContent = opsCount;
+        }
+
+        function addLogEntry(message, type = 'info') {
+            const log = document.getElementById('eventLog');
+            const now = new Date();
+            const time = now.toTimeString().split(' ')[0];
+            
+            const icons = {
+                election: '🗳️',
+                leader: '✓',
+                replicate: '→',
+                commit: '✓',
+                error: '✗',
+                info: 'ℹ️'
+            };
+
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `
+                <span class="log-time">${time}</span>
+                <span class="log-icon">${icons[type] || icons.info}</span>
+                <span class="log-message">${message}</span>
+            `;
+            
+            log.insertBefore(entry, log.firstChild);
+            
+            // Keep only last 50 entries
+            while (log.children.length > 50) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        function clearLog() {
+            document.getElementById('eventLog').innerHTML = '';
+        }
+
+        async function refreshStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                updateClusterStatus(data);
+            } catch (error) {
+                console.error('Error refreshing status:', error);
+            }
+        }
+
+        async function doPut() {
+            const key = document.getElementById('keyInput').value.trim();
+            const value = document.getElementById('valueInput').value.trim();
+            
+            if (!key) {
+                showResult('Please enter a key', false);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/put?key=${encodeURIComponent(key)}&value=${encodeURIComponent(value)}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResult(`PUT "${key}" = "${value}" ✓`, true);
+                    opsCount++;
+                    updateStats();
+                    addLogEntry(`PUT ${key}`, 'commit');
+                } else {
+                    showResult(`Error: ${data.message}`, false);
+                }
+            } catch (error) {
+                showResult(`Error: ${error.message}`, false);
+            }
+        }
+
+        async function doGet() {
+            const key = document.getElementById('keyInput').value.trim();
+            
+            if (!key) {
+                showResult('Please enter a key', false);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/get?key=${encodeURIComponent(key)}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    if (data.value) {
+                        showResult(`GET "${key}" = "${data.value}"`, true);
+                        document.getElementById('valueInput').value = data.value;
+                    } else {
+                        showResult(`Key "${key}" not found`, false);
+                    }
+                    opsCount++;
+                    updateStats();
+                    addLogEntry(`GET ${key}`, 'replicate');
+                } else {
+                    showResult(`Error: ${data.message}`, false);
+                }
+            } catch (error) {
+                showResult(`Error: ${error.message}`, false);
+            }
+        }
+
+        async function doDelete() {
+            const key = document.getElementById('keyInput').value.trim();
+            
+            if (!key) {
+                showResult('Please enter a key', false);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/delete?key=${encodeURIComponent(key)}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResult(`DELETE "${key}" ✓`, true);
+                    document.getElementById('valueInput').value = '';
+                    opsCount++;
+                    updateStats();
+                    addLogEntry(`DELETE ${key}`, 'error');
+                } else {
+                    showResult(`Error: ${data.message}`, false);
+                }
+            } catch (error) {
+                showResult(`Error: ${error.message}`, false);
+            }
+        }
+
+        async function killNode(nodeId) {
+            try {
+                const response = await fetch(`/api/kill?nodeId=${encodeURIComponent(nodeId)}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    addLogEntry(`Killed ${nodeId}`, 'error');
+                    setTimeout(refreshStatus, 500);
+                }
+            } catch (error) {
+                console.error('Error killing node:', error);
+            }
+        }
+
+        async function restartNode(nodeId) {
+            try {
+                const response = await fetch(`/api/restart?nodeId=${encodeURIComponent(nodeId)}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    addLogEntry(`Restarted ${nodeId}`, 'leader');
+                    setTimeout(refreshStatus, 500);
+                }
+            } catch (error) {
+                console.error('Error restarting node:', error);
+            }
+        }
+
+        function showResult(message, success) {
+            const box = document.getElementById('resultBox');
+            box.textContent = message;
+            box.className = `result-box ${success ? 'success' : 'error'}`;
+        }
+
+        // Start the application
+        connectWebSocket();
+        
+        // Refresh status every 2 seconds
+        setInterval(refreshStatus, 2000);
+    </script>
+</body>
+</html>
+
